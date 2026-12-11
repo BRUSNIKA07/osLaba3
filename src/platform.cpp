@@ -5,8 +5,14 @@
 #include <thread>
 #include <ctime>
 #include <cstdio>
+#include <string>
+
+#ifdef _WIN32
+#include <windows.h>
+#else
 #include <unistd.h>
 #include <limits.h>
+#endif
 
 int64_t mono_ms()
 {
@@ -27,7 +33,11 @@ void sleep_ms(int64_t ms)
 
 long get_pid()
 {
+#ifdef _WIN32
+    return static_cast<long>(GetCurrentProcessId());
+#else
     return static_cast<long>(getpid());
+#endif
 }
 
 std::string time_string()
@@ -42,7 +52,12 @@ std::string time_string()
     std::time_t t = system_clock::to_time_t(now);
 
     struct tm tm_value {};
+
+#ifdef _WIN32
+    localtime_s(&tm_value, &t);
+#else
     localtime_r(&t, &tm_value);
+#endif
 
     char buffer[64];
 
@@ -64,6 +79,21 @@ std::string time_string()
 
 std::string self_path()
 {
+#ifdef _WIN32
+    char buffer[MAX_PATH];
+
+    DWORD length = GetModuleFileNameA(
+        nullptr,
+        buffer,
+        MAX_PATH
+    );
+
+    if (length == 0 || length >= MAX_PATH)
+        return "";
+
+    return std::string(buffer, length);
+
+#else
     char buffer[PATH_MAX];
 
     ssize_t length = readlink(
@@ -78,4 +108,5 @@ std::string self_path()
     buffer[length] = '\0';
 
     return std::string(buffer);
+#endif
 }
